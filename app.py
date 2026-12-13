@@ -15,9 +15,13 @@ def load_settings():
     cp = configparser.ConfigParser(interpolation=None)
     cp.optionxform = str  # keep KEY case
     cp.read(os.path.join(APP_DIR, "settings.ini"), encoding="utf-8")
+    keep_empty = {"EXPERIENCE", "AFTER", "DATES_MOVIE_URL"}  # empty has a meaning for these
     for section in cp.sections():
         for k, v in cp[section].items():
-            os.environ.setdefault(k.upper(), v.strip().strip('"'))
+            k, v = k.upper(), v.strip().strip('"')
+            if v or k in keep_empty:
+                os.environ.setdefault(k, v)
+    os.environ.setdefault("MOVIE_URL", "https://egy.voxcinemas.com/movies/dune-part-three")
 
 
 def main():
