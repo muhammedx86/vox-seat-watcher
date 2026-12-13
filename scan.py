@@ -26,23 +26,27 @@ def score_one(pg, st):
     return res
 
 
-def report(results, held=None):
+def report(results, holds=()):
     ok = sorted([r for r in results if r.get("seats")], key=lambda r: (r["row_rank"], r["offset"]))
     for r in ok:
         print(f'{r["label"]:>12} {r["time"]:>8} {r["experience"][:20]:20} row#{r["row_rank"] + 1} '
               f'{",".join(r["seats"])}  {r["url"]}')
     if not ok:
         print("no showtime has a suitable block"); return ok
-    top = ok[:TOP]
-    lines = [f'{i + 1}. {r["label"]} {r["time"]} ({r["experience"] or "?"}) - row {r["row_rank"] + 1} from screen: '
-             f'{", ".join(r["seats"])}' for i, r in enumerate(top)]
-    actions = [f'view, #{i + 1} {r["label"]} {r["time"]}, {r["url"]}' for i, r in enumerate(top)]
-    title = f"Best seats: {len(ok)} showtimes checked"
-    if held:
-        title = "HELD " + ", ".join(held[2]) + " - tap to pay"
-        lines.insert(0, "Held #1 (timer ~6 min): " + held[0])
-        actions.insert(0, f"view, Open held booking, {held[0]}")
-    vox.notify(title, "\n".join(lines), link=held[0] if held else top[0]["url"], actions=actions[:3])
+    if holds:
+        title = f"HELD {len(holds)} showtimes - tap one to pay (~6 min)"
+        lines = [f'{i + 1}. {r["label"]} {r["time"]} ({r["experience"] or "?"}): {", ".join(h[2])}'
+                 for i, (r, h) in enumerate(holds)]
+        actions = [f'view, {r["label"]} {r["time"]}, {h[0]}' for r, h in holds]
+        link = holds[0][1][0]
+    else:
+        top = ok[:TOP]
+        title = f"Best seats: {len(ok)} showtimes checked"
+        lines = [f'{i + 1}. {r["label"]} {r["time"]} ({r["experience"] or "?"}) - row {r["row_rank"] + 1}: '
+                 f'{", ".join(r["seats"])}' for i, r in enumerate(top)]
+        actions = [f'view, {r["label"]} {r["time"]}, {r["url"]}' for r in top]
+        link = top[0]["url"]
+    vox.notify(title, "\n".join(lines), link=link, actions=actions[:3])
     return ok
 
 
@@ -80,7 +84,7 @@ def main():
                         print("hold failed", r["url"], e)
                     if held:
                         break
-            report(results, held)
+            report(results, [(ok[0], held)] if held else [])
             if held:
                 for _ in range(80):
                     pg.wait_for_timeout(5000)
@@ -103,16 +107,27 @@ def main():
                 if not (now - seen) and os.environ.get("FORCE") != "true":
                     print("nothing new - no alert"); b.close(); return
                 print(len(now - seen), "new showtimes")
-            held = None
             ok = sorted([r for r in results if r.get("seats")], key=lambda r: (r["row_rank"], r["offset"]))
-            if "--hold-best" in sys.argv and ok:
-                held = vox.hold(pg, ok[0]["url"])
-            report(results, held)
-            if held:  # keep the session alive until the hold expires
-                for _ in range(80):
-                    pg.wait_for_timeout(5000)
-                    if "expired" in pg.content().lower():
+            holds, pages = [], []
+            if "--hold-best" in sys.argv:
+                want = int(os.environ.get("HOLD_COUNT", "3"))
+                for r in ok:
+                    if len(holds) >= want:
                         break
+                    hp = b.new_context(viewport={"width": 1400, "height": 1000}).new_page()  # separate session
+                    try:
+                        h = vox.hold(hp, r["url"])
+                    except Exception as e:
+                        print("hold failed", r["url"], e); h = None
+                    if h:
+                        holds.append((r, h)); pages.append(hp)
+                        print("HELD", r["label"], r["time"], h[2], h[0])
+            report(results, holds)
+            for _ in range(80):  # keep held sessions alive until they expire
+                if not pages:
+                    break
+                pg.wait_for_timeout(5000)
+                pages = [x for x in pages if "expired" not in x.content().lower()]
         b.close()
 
 
