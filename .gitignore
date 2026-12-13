@@ -4,3 +4,9 @@ page.html
 __pycache__/
 results/
 *.png
+watch.log
+seen.json
+.venv/
+run_test.cmd
+test_seen.json
+run_test.vbs

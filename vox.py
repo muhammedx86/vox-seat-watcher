@@ -12,8 +12,10 @@ GUID_RE = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{
 
 
 def launch(p):
-    return p.chromium.launch(headless=False, channel="chrome",
-                             args=["--disable-blink-features=AutomationControlled"])
+    args = ["--disable-blink-features=AutomationControlled"]
+    if os.environ.get("HIDE", "1") == "1":  # real Chrome, just placed off-screen
+        args += ["--window-position=-32000,-32000", "--window-size=1400,1000"]
+    return p.chromium.launch(headless=False, channel="chrome", args=args)
 
 
 def notify(title, msg, link=None, actions=None):

@@ -95,6 +95,14 @@ def main():
                     results.append(score_one(pg, st))
                 except Exception as e:
                     print("skip", st["url"], e)
+            if "--seen" in sys.argv:  # only alert/hold when new showtimes appear
+                seen_f = sys.argv[sys.argv.index("--seen") + 1]
+                seen = set(json.load(open(seen_f))) if os.path.exists(seen_f) else set()
+                now = {r["url"] for r in results}
+                json.dump(sorted(seen | now), open(seen_f, "w"))
+                if not (now - seen) and os.environ.get("FORCE") != "true":
+                    print("nothing new - no alert"); b.close(); return
+                print(len(now - seen), "new showtimes")
             held = None
             ok = sorted([r for r in results if r.get("seats")], key=lambda r: (r["row_rank"], r["offset"]))
             if "--hold-best" in sys.argv and ok:
