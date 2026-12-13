@@ -10,3 +10,6 @@ seen.json
 run_test.cmd
 test_seen.json
 run_test.vbs
+ntfy_dates_topic.txt
+seen_dates.json
+dates.log

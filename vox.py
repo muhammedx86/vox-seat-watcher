@@ -33,8 +33,8 @@ def launch(p):
     return p.chromium.launch(headless=False, channel="chrome", args=args)
 
 
-def notify(title, msg, link=None, actions=None):
-    topic = os.environ.get("NTFY_TOPIC") or open(os.path.join(os.path.dirname(__file__), "ntfy_topic.txt")).read().strip()
+def notify(title, msg, link=None, actions=None, topic=None):
+    topic = topic or os.environ.get("NTFY_TOPIC") or open(os.path.join(os.path.dirname(__file__), "ntfy_topic.txt")).read().strip()
     h = {"Title": title.encode("ascii", "ignore").decode(), "Priority": "urgent", "Tags": "movie_camera"}
     if link:
         h["Click"] = link
