@@ -1,2 +1,2 @@
 @echo off
-powershell -NoProfile -Command "Start-Process cmd -Verb RunAs -ArgumentList '/c schtasks /Delete /TN \"VOX Seat Watcher\" /F & schtasks /Delete /TN \"VOX Date Watcher\" /F & schtasks /Delete /TN \"VOX Watcher Hello\" /F & pause'"
+powershell -NoProfile -Command "Start-Process cmd -Verb RunAs -ArgumentList '/c schtasks /Delete /TN Osprey /F & schtasks /Delete /TN Wren /F & schtasks /Delete /TN Heron /F & pause'"

@@ -7,20 +7,20 @@
 import json, os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from playwright.sync_api import sync_playwright
-import vox
+import core
 
 TOP = 3
 
 
 def score_one(pg, st):
-    vox.open_seat_map(pg, st["url"])
-    seats, scr = vox.read_seats(pg)
-    best = vox.best_block(seats, scr)
-    vox.abandon(pg)  # release the empty session; nothing was selected
+    core.open_seat_map(pg, st["url"])
+    seats, scr = core.read_seats(pg)
+    best = core.best_block(seats, scr)
+    core.abandon(pg)  # release the empty session; nothing was selected
     res = dict(st)
     if best:
         res.update(row_rank=best[0][0], offset=best[0][1], seats=[s["txt"] for s in best[1]],
-                   free=sum(1 for s in seats if not vox.BAD.search(s["cls"])))
+                   free=sum(1 for s in seats if not core.BAD.search(s["cls"])))
     else:
         res.update(row_rank=None, seats=None)
     return res
@@ -50,17 +50,17 @@ def report(results, holds=()):
         lines.append(f'{i + 2 if holds else i + 1}. {r["label"]} {r["time"]} ({r["experience"] or "?"}) - row {r["row_rank"] + 1}: {", ".join(r["seats"])}')
         actions.append(f'view, {r["label"]} {r["time"]}, {r["url"]}')
     link = link or rest[0]["url"]
-    vox.notify(title, "\n".join(lines), link=link, actions=actions[:3])
+    core.notify(title, "\n".join(lines), link=link, actions=actions[:3])
     return ok
 
 
 def main():
     mode, arg = sys.argv[1], sys.argv[2]
     with sync_playwright() as p:
-        b = vox.launch(p)
+        b = core.launch(p)
         pg = b.new_page(viewport={"width": 1400, "height": 1000})
         if mode == "list":
-            print(json.dumps(vox.list_showtimes(pg, arg)))
+            print(json.dumps(core.list_showtimes(pg, arg)))
         elif mode == "score":
             meta = json.loads(sys.argv[3]) if len(sys.argv) > 3 else {"url": arg, "label": "", "time": "", "experience": ""}
             print(json.dumps(score_one(pg, meta)))
@@ -83,7 +83,7 @@ def main():
             if os.environ.get("HOLD", "true") == "true" and ok:
                 for r in ok[:3]:  # fall back to next best if the seats got taken meanwhile
                     try:
-                        held = vox.hold(pg, r["url"])
+                        held = core.hold(pg, r["url"])
                     except Exception as e:
                         print("hold failed", r["url"], e)
                     if held:
@@ -95,8 +95,8 @@ def main():
                     if "expired" in pg.content().lower():
                         break
         elif mode == "all":
-            shows = vox.list_showtimes(pg, arg)
-            print(len(shows), "showtimes at", vox.CINEMA)
+            shows = core.list_showtimes(pg, arg)
+            print(len(shows), "showtimes at", core.CINEMA)
             results = []
             for st in shows:
                 try:
@@ -121,7 +121,7 @@ def main():
                     ctx = b.new_context(viewport={"width": 1400, "height": 1000})  # separate session
                     hp = ctx.new_page()
                     try:
-                        h = vox.hold(hp, r["url"])
+                        h = core.hold(hp, r["url"])
                     except Exception as e:
                         print("hold failed", r["url"], e); h = None
                     # close right away: the page's own 380s countdown would auto-restart (cancel) the booking

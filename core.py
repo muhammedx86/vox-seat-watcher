@@ -1,8 +1,10 @@
-"""Shared VOX helpers: list showtimes, read a seat map, score it, hold seats, notify."""
+"""Shared helpers: list showtimes, read a seat map, score it, hold seats, notify."""
 import os, re, urllib.request
 from urllib.parse import urljoin
 
-BASE = "https://egy.voxcinemas.com"
+from urllib.parse import urlsplit as _us
+_u = _us(os.environ.get("MOVIE_URL", ""))
+BASE = f"{_u.scheme}://{_u.netloc}"
 N_SEATS = int(os.environ.get("SEATS", "3"))
 BAND = float(os.environ.get("CENTER_BAND", "0.5"))
 CINEMA = os.environ.get("CINEMA", "Almaza")
@@ -181,7 +183,7 @@ STILL = re.compile(r"still (here|there)|yes|continue|i.?m here", re.I)
 
 
 def keep_alive(pg):
-    """Look active so VOX's inactivity check doesn't expire the hold. Returns False once expired."""
+    """Look active so the site's inactivity check doesn't expire the hold. Returns False once expired."""
     try:
         txt = pg.content().lower()
         if "has expired" in txt or "booking has expired" in txt:

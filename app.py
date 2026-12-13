@@ -1,7 +1,7 @@
-"""VOXWatcher entry point.
+"""Kestrel entry point.
 
-  VOXWatcher.exe watch   -> seat watcher (scan, hold best, alert)
-  VOXWatcher.exe dates   -> date watcher (alert on newly added dates)
+  Kestrel.exe watch   -> seat watcher (scan, hold best, alert)
+  Kestrel.exe dates   -> date watcher (alert on newly added dates)
 Reads settings.ini next to the exe; state files and logs live there too.
 """
 import configparser, datetime, os, sys, traceback
@@ -21,7 +21,6 @@ def load_settings():
             k, v = k.upper(), v.strip().strip('"')
             if v or k in keep_empty:
                 os.environ.setdefault(k, v)
-    os.environ.setdefault("MOVIE_URL", "https://egy.voxcinemas.com/movies/dune-part-three")
     ensure_topics()
 
 
@@ -31,7 +30,7 @@ def ensure_topics():
     ini = os.path.join(APP_DIR, "settings.ini")
     text = open(ini, encoding="utf-8").read() if os.path.exists(ini) else ""
     changed = False
-    for key, prefix in (("NTFY_TOPIC", "vox-seats-"), ("NTFY_DATES_TOPIC", "vox-dates-")):
+    for key, prefix in (("NTFY_TOPIC", "k-"), ("NTFY_DATES_TOPIC", "k-")):
         if os.environ.get(key):
             continue
         val = prefix + secrets.token_hex(6)
@@ -44,33 +43,33 @@ def ensure_topics():
 
 
 def hello():
-    """Check VOX access and send a 'connected' alert to both topics."""
+    """Check site access and send a 'connected' alert to both topics."""
     import platform
     from playwright.sync_api import sync_playwright
-    import vox
+    import core
     status = "unknown"
     try:
         with sync_playwright() as p:
-            b = vox.launch(p); pg = b.new_page()
+            b = core.launch(p); pg = b.new_page()
             r = pg.goto(os.environ["MOVIE_URL"], timeout=90000, wait_until="domcontentloaded")
-            status = f"{r.status if r else '?'} - {pg.title()[:60]}"
+            status = f"{r.status if r else 0} OK" if r and r.status == 200 else f"{r.status if r else 0} blocked"
             ok = bool(r and r.status == 200)
             b.close()
     except Exception as e:
         ok, status = False, f"error: {e}"[:120]
     pc = platform.node()
-    head = ("\u2705 VOX Watcher connected on " if ok else "\u26a0\ufe0f VOX Watcher on ") + pc + ("" if ok else " CANNOT reach VOX")
-    body = (f"VOX page: {status}\n"
+    head = ("\u2705 Kestrel connected on " if ok else "\u26a0\ufe0f Kestrel on ") + pc + ("" if ok else " CANNOT reach the site")
+    body = (f"Site: {status}\n"
             f"Movie: {os.environ['MOVIE_URL']}\n"
             f"Cinema: {os.environ.get('CINEMA', 'Almaza')} | Format: {os.environ.get('EXPERIENCE', 'IMAX') or 'any'} | "
             f"Seats: {os.environ.get('SEATS', '3')} | After: {os.environ.get('AFTER') or 'all'}")
-    vox.notify(head + " (seat alerts)", body, link=os.environ["MOVIE_URL"], topic=os.environ["NTFY_TOPIC"])
-    vox.notify(head + " (date alerts)", body, link=os.environ["MOVIE_URL"], topic=os.environ["NTFY_DATES_TOPIC"])
+    core.notify(head + " (seats)", body, link=os.environ["MOVIE_URL"], topic=os.environ["NTFY_TOPIC"])
+    core.notify(head + " (dates)", body, link=os.environ["MOVIE_URL"], topic=os.environ["NTFY_DATES_TOPIC"])
     with open(os.path.join(APP_DIR, "TOPICS.txt"), "w", encoding="utf-8") as fh:
         fh.write("Subscribe to these in the ntfy app:\n"
                  f"  Seat holds & rankings: {os.environ['NTFY_TOPIC']}\n"
                  f"  New dates:             {os.environ['NTFY_DATES_TOPIC']}\n"
-                 f"Last check: VOX page {status}\n")
+                 f"Last check: site {status}\n")
     print(head, "|", status)
 
 
