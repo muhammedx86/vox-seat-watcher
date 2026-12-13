@@ -155,3 +155,24 @@ def hold(pg, showtime_url, out_dir=None):
         pg.screenshot(path=os.path.join(out_dir, "held.png"), full_page=True)
     m = GUID_RE.search(pg.url)
     return pg.url, (m.group(0) if m else None), [s["txt"] for s in best[1]]
+
+
+STILL = re.compile(r"still (here|there)|yes|continue|i.?m here", re.I)
+
+
+def keep_alive(pg):
+    """Look active so VOX's inactivity check doesn't expire the hold. Returns False once expired."""
+    try:
+        txt = pg.content().lower()
+        if "has expired" in txt or "booking has expired" in txt:
+            return False
+        import random
+        pg.mouse.move(300 + random.randint(0, 400), 300 + random.randint(0, 300))
+        pg.mouse.wheel(0, random.choice([-40, 40]))
+        if "still there" in txt or "still here" in txt:
+            for loc in (pg.get_by_role("button", name=STILL), pg.get_by_role("link", name=STILL)):
+                if loc.count() and loc.first.is_visible():
+                    loc.first.click(); print("answered 'still there' prompt"); break
+    except Exception as e:
+        print("keep_alive:", e)
+    return True

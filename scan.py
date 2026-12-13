@@ -34,9 +34,9 @@ def report(results, holds=()):
     if not ok:
         print("no showtime has a suitable block"); return ok
     if holds:
-        title = f"HELD {len(holds)} showtimes - tap one to pay (~6 min)"
+        title = f"HELD {len(holds)} showtimes - pay by {holds[0][1][3] if len(holds[0][1]) > 3 else '~6 min'}"
         lines = [f'{i + 1}. {r["label"]} {r["time"]} ({r["experience"] or "?"}): {", ".join(h[2])}'
-                 for i, (r, h) in enumerate(holds)]
+                 + (f' - pay by {h[3]}' if len(h) > 3 else '') for i, (r, h) in enumerate(holds)]
         actions = [f'view, {r["label"]} {r["time"]}, {h[0]}' for r, h in holds]
         link = holds[0][1][0]
     else:
@@ -114,20 +114,21 @@ def main():
                 for r in ok:
                     if len(holds) >= want:
                         break
-                    hp = b.new_context(viewport={"width": 1400, "height": 1000}).new_page()  # separate session
+                    ctx = b.new_context(viewport={"width": 1400, "height": 1000})  # separate session
+                    hp = ctx.new_page()
                     try:
                         h = vox.hold(hp, r["url"])
                     except Exception as e:
                         print("hold failed", r["url"], e); h = None
+                    # close right away: the page's own 380s countdown would auto-restart (cancel) the booking
+                    ctx.close()
                     if h:
-                        holds.append((r, h)); pages.append(hp)
-                        print("HELD", r["label"], r["time"], h[2], h[0])
+                        import datetime
+                        until = (datetime.datetime.now() + datetime.timedelta(seconds=370)).strftime("%H:%M")
+                        h = h + (until,)
+                        holds.append((r, h))
+                        print("HELD", r["label"], r["time"], h[2], "pay by", until, h[0])
             report(results, holds)
-            for _ in range(80):  # keep held sessions alive until they expire
-                if not pages:
-                    break
-                pg.wait_for_timeout(5000)
-                pages = [x for x in pages if "expired" not in x.content().lower()]
         b.close()
 
 
