@@ -33,19 +33,23 @@ def report(results, holds=()):
               f'{",".join(r["seats"])}  {r["url"]}')
     if not ok:
         print("no showtime has a suitable block"); return ok
+    held_urls = {r["url"] for r, _ in holds}
+    rest = [r for r in ok if r["url"] not in held_urls][:TOP]
+    lines, actions, link = [], [], None
     if holds:
-        title = f"HELD {len(holds)} showtimes - pay by {holds[0][1][3] if len(holds[0][1]) > 3 else '~6 min'}"
-        lines = [f'{i + 1}. {r["label"]} {r["time"]} ({r["experience"] or "?"}): {", ".join(h[2])}'
-                 + (f' - pay by {h[3]}' if len(h) > 3 else '') for i, (r, h) in enumerate(holds)]
-        actions = [f'view, {r["label"]} {r["time"]}, {h[0]}' for r, h in holds]
-        link = holds[0][1][0]
+        r, h = holds[0]
+        title = f"HELD {', '.join(h[2])} - {r['label']} {r['time']} - pay by {h[3] if len(h) > 3 else '~6 min'}"
+        lines.append(f"HELD: {r['label']} {r['time']} ({r['experience'] or '?'}): {', '.join(h[2])}")
+        actions.append(f"view, Pay for held, {h[0]}")
+        link = h[0]
     else:
-        top = ok[:TOP]
         title = f"Best seats: {len(ok)} showtimes checked"
-        lines = [f'{i + 1}. {r["label"]} {r["time"]} ({r["experience"] or "?"}) - row {r["row_rank"] + 1}: '
-                 f'{", ".join(r["seats"])}' for i, r in enumerate(top)]
-        actions = [f'view, {r["label"]} {r["time"]}, {r["url"]}' for r in top]
-        link = top[0]["url"]
+    if rest:
+        lines.append("Next best (not held):")
+    for i, r in enumerate(rest):
+        lines.append(f'{i + 2 if holds else i + 1}. {r["label"]} {r["time"]} ({r["experience"] or "?"}) - row {r["row_rank"] + 1}: {", ".join(r["seats"])}')
+        actions.append(f'view, {r["label"]} {r["time"]}, {r["url"]}')
+    link = link or rest[0]["url"]
     vox.notify(title, "\n".join(lines), link=link, actions=actions[:3])
     return ok
 
@@ -110,7 +114,7 @@ def main():
             ok = sorted([r for r in results if r.get("seats")], key=lambda r: (r["row_rank"], r["offset"]))
             holds, pages = [], []
             if "--hold-best" in sys.argv:
-                want = int(os.environ.get("HOLD_COUNT", "3"))
+                want = int(os.environ.get("HOLD_COUNT", "1"))
                 for r in ok:
                     if len(holds) >= want:
                         break
