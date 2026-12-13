@@ -6,6 +6,8 @@ set EXPERIENCE=IMAX
 set SEATS=3
 set HOLD_COUNT=1
 set CENTER_BAND=0.5
+rem only showtimes starting at or after: YYYY-MM-DD or "YYYY-MM-DD HH:MM" (24h), empty = all
+set AFTER=
 rem ------------------
 cd /d E:\projectdune
 echo ==== %date% %time% >> watch.log

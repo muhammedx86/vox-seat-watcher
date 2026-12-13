@@ -7,6 +7,21 @@ N_SEATS = int(os.environ.get("SEATS", "3"))
 BAND = float(os.environ.get("CENTER_BAND", "0.5"))
 CINEMA = os.environ.get("CINEMA", "Almaza")
 EXPERIENCE = os.environ.get("EXPERIENCE", "IMAX")  # "" = any experience
+# AFTER="YYYY-MM-DD" or "YYYY-MM-DD HH:MM" (24h): only showtimes starting at/after this moment
+_AFTER = (os.environ.get("AFTER") or os.environ.get("AFTER_DATE") or "").strip()
+AFTER_DATE = _AFTER[:10].replace("-", "")
+AFTER_HM = _AFTER[11:16] if len(_AFTER) > 10 else "00:00"
+
+
+def _hm(t):
+    """'11:00pm' -> '23:00'"""
+    m = re.match(r"(\d{1,2}):(\d{2})\s*([ap]m)?", t.strip().lower())
+    if not m:
+        return "00:00"
+    h, mi, ap = int(m.group(1)), m.group(2), m.group(3)
+    if ap == "pm" and h != 12: h += 12
+    if ap == "am" and h == 12: h = 0
+    return f"{h:02d}:{mi}"
 BAD = re.compile(r"sold|allocated|disabled|noinput|special|blank", re.I)
 GUID_RE = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
 
@@ -55,8 +70,13 @@ def list_showtimes(pg, movie_url):
         if d["href"] not in seen:
             seen.add(d["href"]); tabs.append(d)
     out = []
+    import datetime
+    today = datetime.date.today().strftime("%Y%m%d")
     for t in tabs:
         url = urljoin(BASE, t["href"])
+        tab_date = (re.search(r"[?&]d=(\d{8})", url) or [None, today])[1]
+        if AFTER_DATE and tab_date < AFTER_DATE:
+            continue
         if url != pg.url:
             pg.goto(url, timeout=90000, wait_until="domcontentloaded"); pg.wait_for_timeout(5000)
         m = re.search(r"[?&]d=(\d{8})", url)
@@ -68,8 +88,10 @@ def list_showtimes(pg, movie_url):
                   experience: exp.trim(), time: a.innerText.trim(), url: a.href})); }); })""")
         for r in rows:
             if CINEMA.lower() in r["cinema"].lower() and EXPERIENCE.lower() in r["experience"].lower():
-                r["date"] = m.group(1) if m else "today"; r["label"] = t["label"]
+                r["date"] = m.group(1) if m else today; r["label"] = t["label"]
                 out.append(r)
+    if AFTER_DATE:
+        out = [r for r in out if (r["date"], _hm(r["time"])) >= (AFTER_DATE, AFTER_HM)]
     uniq = {r["url"]: r for r in out}
     return list(uniq.values())
 
