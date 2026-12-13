@@ -41,7 +41,11 @@ def _dismiss(pg):
 
 def list_showtimes(pg, movie_url):
     """All showtimes at CINEMA across every date tab: [{date, label, time, experience, url}]."""
-    pg.goto(movie_url, timeout=90000, wait_until="domcontentloaded"); pg.wait_for_timeout(6000)
+    r = pg.goto(movie_url, timeout=90000, wait_until="domcontentloaded"); pg.wait_for_timeout(6000)
+    import sys as _s
+    print("DEBUG status", r.status if r else None, "title:", pg.title(), file=_s.stderr)
+    try: pg.screenshot(path="debug_list.png")
+    except Exception: pass
     dates = pg.evaluate("""() => [...document.querySelectorAll('a[href*="?d="]')]
         .map(a => ({href: a.getAttribute('href'), label: a.innerText.trim()}))""")
     seen, tabs = set(), [{"href": movie_url, "label": "Today"}]

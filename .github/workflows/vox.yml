@@ -40,6 +40,9 @@ jobs:
           cat shows.json
           echo "shows=$(cat shows.json)" >> "$GITHUB_OUTPUT"
           echo "count=$(python -c 'import json;print(len(json.load(open("shows.json"))))')" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: debug-list, path: debug_list.png, if-no-files-found: ignore }
 
   score:
     needs: list
