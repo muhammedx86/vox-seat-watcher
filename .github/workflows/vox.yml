@@ -1,0 +1,94 @@
+name: VOX best seats
+
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+    inputs:
+      force:
+        description: "Alert (and hold) even if no new showtimes"
+        type: boolean
+        default: true
+
+env:
+  MOVIE_URL: ${{ vars.MOVIE_URL || 'https://egy.voxcinemas.com/movies/dune-part-three' }}
+  CINEMA: ${{ vars.CINEMA || 'Almaza' }}
+  EXPERIENCE: ${{ vars.EXPERIENCE || 'IMAX' }}
+  SEATS: ${{ vars.SEATS || '3' }}
+  CENTER_BAND: ${{ vars.CENTER_BAND || '0.5' }}
+  HOLD: ${{ vars.HOLD || 'true' }}
+  NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+
+concurrency:
+  group: vox
+  cancel-in-progress: false
+
+jobs:
+  list:
+    runs-on: ubuntu-latest
+    outputs:
+      shows: ${{ steps.list.outputs.shows }}
+      count: ${{ steps.list.outputs.count }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install -r requirements.txt && python -m playwright install --with-deps chrome
+      - id: list
+        run: |
+          xvfb-run -a python scan.py list "$MOVIE_URL" | tail -1 > shows.json
+          cat shows.json
+          echo "shows=$(cat shows.json)" >> "$GITHUB_OUTPUT"
+          echo "count=$(python -c 'import json;print(len(json.load(open("shows.json"))))')" >> "$GITHUB_OUTPUT"
+
+  score:
+    needs: list
+    if: needs.list.outputs.count != '0'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      max-parallel: 20
+      matrix:
+        show: ${{ fromJSON(needs.list.outputs.shows) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install -r requirements.txt && python -m playwright install --with-deps chrome
+      - id: id
+        run: echo "id=$(basename '${{ matrix.show.url }}')" >> "$GITHUB_OUTPUT"
+      - env:
+          META: ${{ toJSON(matrix.show) }}
+        run: |
+          mkdir -p results
+          xvfb-run -a python scan.py score "${{ matrix.show.url }}" "$META" | tail -1 > "results/${{ steps.id.outputs.id }}.json"
+          cat results/*.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: score-${{ steps.id.outputs.id }}
+          path: results/
+
+  finish:
+    needs: [list, score]
+    if: always() && needs.list.outputs.count != '0'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install -r requirements.txt && python -m playwright install --with-deps chrome
+      - uses: actions/download-artifact@v4
+        with: { path: all-results }
+      - uses: actions/cache/restore@v4
+        with:
+          path: seen.json
+          key: seen-${{ github.run_id }}
+          restore-keys: seen-
+      - env:
+          FORCE: ${{ github.event_name == 'workflow_dispatch' && inputs.force }}
+        run: xvfb-run -a python scan.py finish all-results seen.json
+      - uses: actions/cache/save@v4
+        if: always()
+        with:
+          path: seen.json
+          key: seen-${{ github.run_id }}
