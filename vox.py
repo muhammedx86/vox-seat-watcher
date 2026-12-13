@@ -30,11 +30,11 @@ def launch(p):
     args = ["--disable-blink-features=AutomationControlled"]
     if os.environ.get("HIDE", "1") == "1":  # real Chrome, just placed off-screen
         args += ["--window-position=-32000,-32000", "--window-size=1400,1000"]
-    return p.chromium.launch(headless=False, channel="chrome", args=args)
+    return p.chromium.launch(headless=False, channel=os.environ.get("BROWSER", "msedge"), args=args)
 
 
 def notify(title, msg, link=None, actions=None, topic=None):
-    topic = topic or os.environ.get("NTFY_TOPIC") or open(os.path.join(os.path.dirname(__file__), "ntfy_topic.txt")).read().strip()
+    topic = topic or os.environ.get("NTFY_TOPIC") or open(os.path.join(os.environ.get("APP_DIR") or os.path.dirname(os.path.abspath(__file__)), "ntfy_topic.txt")).read().strip()
     h = {"Title": title.encode("ascii", "ignore").decode(), "Priority": "urgent", "Tags": "movie_camera"}
     if link:
         h["Click"] = link
@@ -61,8 +61,6 @@ def list_showtimes(pg, movie_url):
     r = pg.goto(movie_url, timeout=90000, wait_until="domcontentloaded"); pg.wait_for_timeout(6000)
     import sys as _s
     print("DEBUG status", r.status if r else None, "title:", pg.title(), file=_s.stderr)
-    try: pg.screenshot(path="debug_list.png")
-    except Exception: pass
     dates = pg.evaluate("""() => [...document.querySelectorAll('a[href*="?d="]')]
         .map(a => ({href: a.getAttribute('href'), label: a.innerText.trim()}))""")
     seen, tabs = set(), [{"href": movie_url, "label": "Today"}]

@@ -13,3 +13,8 @@ run_test.vbs
 ntfy_dates_topic.txt
 seen_dates.json
 dates.log
+package/settings.ini
+build/
+dist/
+*.spec
+release/

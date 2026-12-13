@@ -9,7 +9,7 @@ from urllib.parse import urljoin
 from playwright.sync_api import sync_playwright
 import vox
 
-HERE = os.path.dirname(os.path.abspath(__file__))
+HERE = os.environ.get("APP_DIR") or os.path.dirname(os.path.abspath(__file__))
 STATE = os.path.join(HERE, "seen_dates.json")
 
 
